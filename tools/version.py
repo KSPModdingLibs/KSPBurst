@@ -105,9 +105,11 @@ def update_assembly_info(config: dict) -> None:
         common.root_dir() / common.PLUGIN_NAME / "Properties" / "AssemblyInfo.cs",
         [
             (r"(\d+\.){3}\d+", version),
+            # The Retooled build uses KSPAssemblyVariant, so keep whichever
+            # attribute name is there and only replace the arguments.
             (
-                r"KSPAssembly\([^\)]+\)",
-                'KSPAssembly("{}", {v[0]}, {v[1]}, {v[2]})'.format(
+                r"(KSPAssembly(?:Variant)?)\([^\)]+\)",
+                r'\g<1>("{}", {v[0]}, {v[1]}, {v[2]})'.format(
                     common.PLUGIN_NAME, v=version_numbers
                 ),
             ),

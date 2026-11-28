@@ -33,13 +33,14 @@ using System.Runtime.InteropServices;
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("1.7.4.15")]
 [assembly: AssemblyFileVersion("1.7.4.15")]
-[assembly: KSPAssembly("KSPBurst", 1, 7, 4)]
 
 #if KSP_RETOOLED
-// This dependency has two effects. Stock KSP refuses to load this build, and Retooled picks this build over
-// KSPBurst.dll. The build tools normally generate this attribute, but we maintain this file by hand.
+[assembly: KSPAssemblyVariant("KSPBurst", 1, 7, 4)]
 [assembly: KSPAssemblyDependency("KSP", 1, 13)]
+#else
+[assembly: KSPAssembly("KSPBurst", 1, 7, 4)]
 #endif
+
 
 // Other cases use a KSPAssemblyDependency on KSPBurst to load after these libraries
 // so we make sure that doing so implies a dependency on the other libraries.
