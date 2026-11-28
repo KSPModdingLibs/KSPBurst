@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.4.15
+* Fix an issue where the wrong dll version could be loaded on filesystems that
+  do not sort alphabetically.
+
 ## 1.7.4.14
 * Also explicitly use `mono` on MacOS, similar to Linux.
 
