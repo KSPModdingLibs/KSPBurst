@@ -71,7 +71,8 @@ dotnet build -c Release # release build
 
 The build will copy the mod output to your KSP installation automatically. If a
 Burst compiler package is present in the Unity build directory, it will be archived
-on the first build — this may take a moment.
+on the first build — this may take a moment. The first build also downloads the
+Burst compiler package for KSP Retooled (about 430 MB) and archives it.
 
 > **Tip:** To avoid manually copying files every time, create a junction (Windows)
 > or symlink (Linux/macOS) from your KSP `GameData` folder to the build output:
@@ -121,6 +122,19 @@ A couple notes for future people who might need to maintain KSPBurst:
   The compiler also doesn't follow type forwarders, and Unity 6 moved many types.
   `RetooledAssemblies.cs` deals with that by compiling temporary copies of the mods
   in the `mod-temp` folder of the extracted compiler. Its documentation has the details.
+
+* The mod folder has two compiler archives. Stock KSP uses burst 1.7.4, which is the
+  version that matches the Unity 2019.4 packages we ship. Retooled uses burst 1.8.31,
+  because the compiler of 1.7.4 can't compile for its CoreCLR player. Each DLL only
+  looks at the archive for its own game (`KSPBurst.RetooledPackageVersion`).
+
+  The build downloads the 1.8.31 package from the Unity registry the first time and
+  zips it into the mod folder. `Directory.Build.props` has the version and the hash
+  of the download. Pass `-p:ArchiveRetooledBurst=false` to skip this.
+
+  Burst 1.8 has no working mode for .NET 10 assemblies, so for the CoreCLR player
+  `RetooledAssemblies.cs` also gives the compiler temporary copies of
+  `UnityEngine.ScriptingModule` and `System.Private.CoreLib` that it can compile.
 
 * The DLLs in the windows build do not have appropriate version info. This also
   breaks KSP so we manually patch in appropriate version data using the build

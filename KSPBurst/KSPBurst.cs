@@ -48,6 +48,13 @@ namespace KSPBurst
         public const string BclRelativePath = "package/.Runtime/bcl.exe";
         public const string BurstPackagePattern = "*burst*@*";
 
+        // The mod folder has two burst packages, one for each game. Stock KSP uses the package that matches the
+        // Unity.Burst runtime that we ship. KSP Retooled uses a package of at least this version, because its
+        // CoreCLR player needs one: there Unity's native functions are only reachable through
+        // BindingsLoader.BurstGetBindingsFunctionsForModule. The compilers of burst 1.8 bind them that way, and the
+        // compiler of burst 1.7.4 can't compile the managed wrappers around them. Tested with burst 1.8.31.
+        public static readonly Version RetooledPackageVersion = new(1, 8);
+
         private static KSPBurst _instance;
 #if KSP_RETOOLED
         private static bool _libraryLoaded;
@@ -564,9 +571,16 @@ namespace KSPBurst
         {
             string modDir = PathUtil.ModDir;
 
-            // use the latest burst package archive
+            // use the latest burst package archive that works with this game
             string archive = Directory.GetFiles(modDir, BurstPackagePattern).Where(Compression.IsArchive)
-                .SelectGreatestVersion();
+                .Where(IsSupportedPackage).SelectGreatestVersion();
+
+#if KSP_RETOOLED
+            // A compiler that was extracted earlier can be from the package for stock KSP, so we don't look for one.
+            if (string.IsNullOrEmpty(archive))
+                throw new FileNotFoundException(
+                    $"KSP Retooled needs a burst package archive of version {RetooledPackageVersion} or newer in {modDir}");
+#endif
 
             // if archive is not found, check for existing compiler
             if (string.IsNullOrEmpty(archive))
@@ -619,6 +633,17 @@ namespace KSPBurst
 
             Log($"{archive} doesn't contain burst compiler, using one from {fallback}");
             return fallback;
+        }
+
+        // True if the archive is a burst package for the game that this DLL was built for.
+        private static bool IsSupportedPackage([NotNull] string archive)
+        {
+            bool forRetooled = PathUtil.PackageVersion(archive) >= RetooledPackageVersion;
+#if KSP_RETOOLED
+            return forRetooled;
+#else
+            return !forRetooled;
+#endif
         }
 
         /// <summary>

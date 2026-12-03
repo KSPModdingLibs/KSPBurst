@@ -16,6 +16,10 @@
         <GameDataSubDir>000_KSPBurst</GameDataSubDir>
         <GameDataOutDir>$(ProjectRootDir)\GameData\$(GameDataSubDir)</GameDataOutDir>
         <BinariesOutputRelativePath>GameData\$(GameDataSubDir)\Plugins</BinariesOutputRelativePath>
+
+        <!-- The burst package whose compiler we ship for KSP Retooled, and the SHA-256 of its tarball. -->
+        <RetooledBurstVersion>1.8.31</RetooledBurstVersion>
+        <RetooledBurstSha256>05030ee30ceffef62d08f2340b4e768dcb6d2256cbc97557eb5ab2624e2b9cae</RetooledBurstSha256>
     </PropertyGroup>
 
 

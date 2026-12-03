@@ -108,7 +108,30 @@
     <ItemGroup>
       <_BurstPackageManifest Include="$(ProjectRootDir)Unity\KSPBurst\Library\PackageCache\com.unity.burst@*\package.json" />
     </ItemGroup>
-    <ArchiveBurstPackage Condition="'@(_BurstPackageManifest)' != ''" SourceDir="%(RootDir)%(Directory)" OutputDir="$(KSPBT_ModRoot)" />
+    <ArchiveBurstPackage Condition="'@(_BurstPackageManifest)' != ''" SourceDir="%(RootDir)%(Directory)" OutputDir="$(KSPBT_ModRoot)" StalePattern="com.unity.burst@1.7.*.zip" />
+  </Target>
+
+  <!--
+    KSP Retooled needs the compiler of a newer burst package than the one in the Unity project, which has to stay on
+    the version that Unity 2019.4 supports. We download that package from the Unity registry and zip it into the mod
+    root next to the other one. This only happens when the zip doesn't exist yet. Set ArchiveRetooledBurst to false
+    to skip it.
+  -->
+  <Target Name="ArchiveRetooledBurst" AfterTargets="KSPBT_CopyDLLsToPluginFolder" Condition="'$(ArchiveRetooledBurst)' != 'false' And '$(_KSPBT_IsRetooledVariant)' != 'true' And !Exists('$(KSPBT_ModRoot)\com.unity.burst@$(RetooledBurstVersion).zip')">
+    <PropertyGroup>
+      <_RetooledBurstDir>$(MSBuildProjectDirectory)\obj\burst-$(RetooledBurstVersion)\</_RetooledBurstDir>
+      <_RetooledBurstTarball>com.unity.burst-$(RetooledBurstVersion).tgz</_RetooledBurstTarball>
+    </PropertyGroup>
+
+    <Message Importance="high" Text="Downloading $(_RetooledBurstTarball), this may take a while" />
+    <DownloadFile SourceUrl="https://download.packages.unity.com/com.unity.burst/-/$(_RetooledBurstTarball)" DestinationFolder="$(_RetooledBurstDir)" SkipUnchangedFiles="true" />
+    <VerifyFileHash File="$(_RetooledBurstDir)$(_RetooledBurstTarball)" Algorithm="SHA256" Hash="$(RetooledBurstSha256)" />
+
+    <!-- The tarball has a single top-level folder that is named package. -->
+    <RemoveDir Directories="$(_RetooledBurstDir)package" />
+    <Exec Command="tar -xzf $(_RetooledBurstTarball)" WorkingDirectory="$(_RetooledBurstDir)" />
+    <ArchiveBurstPackage SourceDir="$(_RetooledBurstDir)package" OutputDir="$(KSPBT_ModRoot)" PackageName="com.unity.burst@$(RetooledBurstVersion)" StalePattern="com.unity.burst@1.8.*.zip" />
+    <RemoveDir Directories="$(_RetooledBurstDir)package" />
   </Target>
 
   <Target Name="PostClean" AfterTargets="Clean">

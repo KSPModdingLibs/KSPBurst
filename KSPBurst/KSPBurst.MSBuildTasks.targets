@@ -365,12 +365,18 @@ public class PatchAssemblyVersion : Task
     The zip uses "package/<relative-path>" entry names to match the layout of the
     official Unity package tarballs that Burst expects at runtime.
 
-    If the destination archive already exists it is skipped. Any older
-    com.unity.burst@*.zip files in OutputDir are removed before creating a new one.
+    If the destination archive already exists it is skipped. Any older archives in
+    OutputDir that match StalePattern are removed before creating a new one.
 
     Parameters:
-      SourceDir  - string - Path to the com.unity.burst@* package directory
-      OutputDir  - string - Destination directory for the zip (the mod root)
+      SourceDir    - string - Path to the package directory
+      OutputDir    - string - Destination directory for the zip (the mod root)
+      PackageName  - string - Name of the zip without the extension. The default is
+                              the name of SourceDir, e.g. com.unity.burst@1.7.4
+      StalePattern - string - File pattern of the older archives to remove. The
+                              default is com.unity.burst@*.zip. The mod root holds
+                              one archive for each compiler generation, so each
+                              caller passes a pattern that only matches its own.
   -->
   <UsingTask
     TaskName="ArchiveBurstPackage"
@@ -379,6 +385,8 @@ public class PatchAssemblyVersion : Task
     <ParameterGroup>
       <SourceDir ParameterType="System.String" Required="true" />
       <OutputDir ParameterType="System.String" Required="true" />
+      <PackageName ParameterType="System.String" />
+      <StalePattern ParameterType="System.String" />
     </ParameterGroup>
     <Task>
       <Code Type="Class" Language="cs"><![CDATA[
@@ -396,11 +404,16 @@ public class ArchiveBurstPackage : Task
     [Required]
     public string OutputDir { get; set; }
 
+    public string PackageName { get; set; }
+
+    public string StalePattern { get; set; }
+
     public override bool Execute()
     {
         string src = SourceDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string packageName = Path.GetFileName(src);
+        string packageName = string.IsNullOrEmpty(PackageName) ? Path.GetFileName(src) : PackageName;
         string zipPath = Path.Combine(OutputDir, packageName + ".zip");
+        string stalePattern = string.IsNullOrEmpty(StalePattern) ? "com.unity.burst@*.zip" : StalePattern;
 
         if (File.Exists(zipPath))
         {
@@ -410,7 +423,7 @@ public class ArchiveBurstPackage : Task
         }
 
         // Remove stale archives from previous versions.
-        foreach (string old in Directory.GetFiles(OutputDir, "com.unity.burst@*.zip"))
+        foreach (string old in Directory.GetFiles(OutputDir, stalePattern))
         {
             Log.LogMessage(MessageImportance.Normal,
                 "ArchiveBurstPackage: removing old archive: " + Path.GetFileName(old));
@@ -420,7 +433,13 @@ public class ArchiveBurstPackage : Task
         Log.LogMessage(MessageImportance.Normal,
             "ArchiveBurstPackage: creating " + Path.GetFileName(zipPath));
 
-        using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        // Write to a temporary name first, so that a build that is interrupted doesn't leave half an archive
+        // that the next build takes for a complete one.
+        string tmpPath = zipPath + ".tmp";
+        if (File.Exists(tmpPath))
+            File.Delete(tmpPath);
+
+        using (var zip = ZipFile.Open(tmpPath, ZipArchiveMode.Create))
         {
             foreach (string file in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
             {
@@ -428,6 +447,8 @@ public class ArchiveBurstPackage : Task
                 zip.CreateEntryFromFile(file, "package/" + relative, CompressionLevel.Optimal);
             }
         }
+
+        File.Move(tmpPath, zipPath);
 
         Log.LogMessage(MessageImportance.Normal, "ArchiveBurstPackage: done");
         return true;

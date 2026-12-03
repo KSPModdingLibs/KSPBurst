@@ -46,6 +46,10 @@ namespace KSPBurst
             args.RemoveAll(arg => arg.StartsWith("--include-root-assembly-references"));
             args.Add("--include-root-assembly-references=false");
 
+            // Retooled uses a newer compiler than stock KSP. It has no --compilation-defines option, and the backend
+            // in the config names the LLVM version of the older compiler, so we let it use its default backend.
+            args.RemoveAll(arg => arg.StartsWith("--compilation-defines=") || arg.StartsWith("--backend="));
+
             // The compiler can't read the mods' own files correctly, so it gets copies. RetooledAssemblies explains why.
             AddRootAssemblies(args, Retooled.RetooledAssemblies.RootPaths(burstPlugins, rootDir));
             args.Add($"--assembly-folder={PathUtil.GetRelativePath(Retooled.RetooledAssemblies.Folder, Path.GetFullPath(rootDir))}");
