@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+* Support the CoreCLR player of KSP Retooled.
+* KSP Retooled now uses the compiler of burst 1.8.31, which is shipped as a
+  second archive next to the burst 1.7.4 archive that stock KSP keeps using.
 
 ## 1.7.4.15
 * Fix an issue where the wrong dll version could be loaded on filesystems that

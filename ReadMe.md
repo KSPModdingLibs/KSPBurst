@@ -29,6 +29,9 @@ to KSP>/PluginData/*burst*/package/.Runtime/bcl.exe` with the greatest package v
 
 Burst packages can be found [here](https://download.packages.unity.com/com.unity.burst/).
 
+The mod supports two compiler archives. Stock KSP uses the newest archive below version 1.8, and KSP Retooled uses
+the newest archive of version 1.8 or above.
+
 ## Modders
 
 KSPBurst can be bundled with other mods. Bundling `plugins_only` version will keep the file size down but users will
