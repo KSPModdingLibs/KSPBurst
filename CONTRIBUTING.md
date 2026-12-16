@@ -130,19 +130,6 @@ A couple notes for future people who might need to maintain KSPBurst:
   `RetooledAssemblies.cs` deals with that by compiling temporary copies of the mods
   in the `mod-temp` folder of the extracted compiler. Its documentation has the details.
 
-* The compiler archive is a `.tar.zst` made with zstd level 18 and a 512 MiB
-  window. Every LLVM binary for one OS shares a lot of code with the others, so the
-  window has to reach across most of the package; a 256 MiB window makes the archive
-  about 15% larger. The archive leaves out the encrypted console-only files and the
-  LLVM backends that the compiler doesn't use by default.
-
-  KSPBurst unpacks it with SharpCompress, which `KSPBurst.Compression` merges with
-  its dependencies into one assembly using ILRepack. The merged System.* types are
-  internal, apart from `Span`, `Memory` and a few others that SharpCompress's public
-  methods use, so it doesn't clash with copies of `System.Memory` and the like that
-  other mods or Retooled ship. Unpacking needs memory for the zstd window, but that
-  is outside Mono's heap and is freed again once the archive is unpacked.
-
 * The DLLs in the windows build do not have appropriate version info. This also
   breaks KSP so we manually patch in appropriate version data using the build
   targets in `KSPBurst.MSBuildTasks.targets`.

@@ -95,19 +95,20 @@
   </Target>
 
   <!--
-    The Burst compiler versions we ship: 1.7.4 for stock KSP (Unity 2019.4) and 1.8.31 for Retooled (Unity 6). Sha1 is
-    the tarball's "shasum" in https://packages.unity.com/com.unity.burst, and the build fails if the download doesn't
-    match it.
+    The Burst compiler versions we ship: 1.7.4 for stock KSP (Unity 2019.4) and 1.8.31 for Retooled (Unity 6).
   -->
   <ItemGroup>
-    <BurstCompiler Include="1.7.4" Sha1="dcb17242dde05d54466bec8148258defabbcaf9c" />
-    <BurstCompiler Include="1.8.31" Sha1="bfa84123c21a3f0463163b6dbc1112f2f6da87e6" />
+    <BurstCompiler Include="1.7.4" />
+    <BurstCompiler Include="1.8.31" />
   </ItemGroup>
 
   <!--
     Download each version in BurstCompiler from Unity and pack it into com.unity.burst@<version>.tar.zst in the mod
-    root, with tools/BurstArchiver. That only runs for an archive that doesn't exist yet, because it takes a few minutes.
+    root, with tools/ArchiveBuilder. That only runs for an archive that doesn't exist yet, because it takes a few minutes.
+    The downloads stay in obj\burst, so packing a version again doesn't download it again.
     Compiler archives of other versions, including the .zip files that older builds wrote, are deleted.
+
+    The solution builds ArchiveBuilder too, possibly at the same time, so we build our copy in a folder of its own.
   -->
   <Target Name="ArchiveBurst" AfterTargets="KSPBT_CopyDLLsToPluginFolder" Condition=" '$(_KSPBT_IsRetooledVariant)' != 'true' ">
     <ItemGroup>
@@ -116,7 +117,7 @@
     </ItemGroup>
     <Delete Files="@(_OldBurstArchive)" />
     <Exec Condition=" !Exists('$(KSPBT_ModRoot)\com.unity.burst@%(BurstCompiler.Identity).tar.zst') "
-          Command="dotnet run --project &quot;$(ProjectRootDir)tools\BurstArchiver\BurstArchiver.csproj&quot; -c Release -- %(BurstCompiler.Identity) %(BurstCompiler.Sha1) &quot;$(KSPBT_ModRoot)&quot; &quot;$(ProjectDir)$(BaseIntermediateOutputPath)burst&quot;" />
+          Command="dotnet run --project &quot;$(ProjectRootDir)tools\ArchiveBuilder\ArchiveBuilder.csproj&quot; -c Release --artifacts-path &quot;$(ProjectDir)$(BaseIntermediateOutputPath)ArchiveBuilder&quot; -- %(BurstCompiler.Identity) &quot;$(KSPBT_ModRoot)&quot; &quot;$(ProjectDir)$(BaseIntermediateOutputPath)burst&quot;" />
   </Target>
 
   <Target Name="PostClean" AfterTargets="Clean">

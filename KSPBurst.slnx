@@ -5,4 +5,5 @@
   </Folder>
   <Project Path="KSPBurst.Compression/KSPBurst.Compression.csproj" />
   <Project Path="KSPBurst/KSPBurst.csproj" />
+  <Project Path="tools/ArchiveBuilder/ArchiveBuilder.csproj" />
 </Solution>
