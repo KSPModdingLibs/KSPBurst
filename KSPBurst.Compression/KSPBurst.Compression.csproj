@@ -1,0 +1,80 @@
+<!--
+    This project produces KSPBurst.Compression.dll: SharpCompress and every assembly it depends on, merged with ILRepack
+    into this project's own (empty) output assembly. KSPBurst uses it to unpack the burst compiler.
+
+    Stock KSP doesn't have System.Memory, System.Buffers and the other assemblies SharpCompress needs, and other mods may
+    ship different versions of them. Merging them into one assembly with our own name means we never load a copy that
+    another mod also ships, or clash with one. Only the SharpCompress types stay public; the merged System.* types are
+    internal, so that nothing that references this assembly sees two copies of, for example, System.Span.
+
+    The sibling ILRepack.targets file turns off the automatic merge from the ILRepack NuGet package. That file explains
+    why.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KSPBurst.Compression</AssemblyName>
+    <Description>SharpCompress and its dependencies, merged for KSPBurst</Description>
+
+    <!-- This project has no sources. Its empty output is the primary assembly for the merge, which gives the merged
+         assembly its name. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CS2008</NoWarn>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+
+    <!-- KSPBurst has to compile against the merged assembly, and not a reference assembly of our empty sources. -->
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+
+    <!-- Copy the dependencies into the output folder, so that the merge can find them. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!--
+    PrivateAssets="all" keeps these packages from flowing on to KSPBurst through its project reference. Otherwise
+    KSPBurst would compile against a second copy of SharpCompress, and the build tools would copy the dependencies into
+    the Plugins folder, where they would overwrite the System.Runtime.CompilerServices.Unsafe.dll that Burst needs.
+  -->
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="1.0.0" PrivateAssets="all" />
+
+    <!-- System.Text.Encoding.CodePages references System.ValueTuple, which isn't in KSP's Managed folder. The types are
+         in KSP's mscorlib though, and this package's net47 build only forwards to those, so we merge it in too. -->
+    <PackageReference Include="System.ValueTuple" Version="4.6.1" GeneratePathProperty="true" PrivateAssets="all" />
+
+    <!-- Build-time only. ILRepack.targets turns off this package's own merge, and MergeDependencies below runs it. -->
+    <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.45" PrivateAssets="all" />
+
+    <!-- The .NET Framework reference assemblies, so this builds on machines without a targeting pack. They also give
+         ILRepack the framework assemblies it has to resolve. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!--
+    Merge SharpCompress and its dependencies into our output. Our own output goes first, so the merged assembly keeps
+    the name KSPBurst.Compression. Then copy the result into the mod's Plugins folder.
+  -->
+  <Target Name="MergeDependencies" AfterTargets="Build">
+    <ItemGroup>
+      <_MergeInput Include="$(TargetPath)" />
+      <_MergeInput Include="@(ReferenceCopyLocalPaths)" Condition=" '%(Extension)' == '.dll' " />
+      <!-- The SDK counts System.ValueTuple as part of the framework and doesn't copy it, so we add it ourselves. -->
+      <_MergeInput Include="$(PkgSystem_ValueTuple)\lib\net47\System.ValueTuple.dll" />
+      <_MergeLibraryPath Include="$(FrameworkPathOverride)" Condition=" '$(FrameworkPathOverride)' != '' " />
+      <_MergeLibraryPath Include="$(FrameworkPathOverride)\Facades" Condition=" '$(FrameworkPathOverride)' != '' " />
+      <!-- Only the SharpCompress API stays public. -->
+      <_InternalizeExclude Include="^SharpCompress\." />
+    </ItemGroup>
+
+    <ILRepack
+      Parallel="true"
+      Internalize="true"
+      InternalizeExclude="@(_InternalizeExclude)"
+      DebugInfo="false"
+      InputAssemblies="@(_MergeInput)"
+      LibraryPath="@(_MergeLibraryPath)"
+      TargetKind="Dll"
+      OutputFile="$(TargetPath)" />
+
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameDataOutDir)\Plugins" />
+  </Target>
+</Project>

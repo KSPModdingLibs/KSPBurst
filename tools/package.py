@@ -31,13 +31,22 @@ def main():
         ) as zip:
             for file in files:
                 if valid(file):
-                    zip.write(file, file.relative_to(root_dir))
+                    # The compiler archive is already compressed, deflate would only slow it down.
+                    compress_type = (
+                        zipfile.ZIP_STORED if file.suffix == ".zst" else None
+                    )
+                    zip.write(
+                        file, file.relative_to(root_dir), compress_type=compress_type
+                    )
             if include_docs:
                 zip.write(root_dir / "ReadMe.md", rel_mod_dir / "ReadMe.md")
                 zip.write(root_dir / "LICENSE", rel_mod_dir / "LICENSE")
 
-    archive("", lambda file: file.suffix not in (".zip", ".pdb"))
-    archive("_Compiler", lambda file: file.suffix in (".zip",), include_docs=False)
+    def is_compiler(file: pathlib.Path) -> bool:
+        return file.name.startswith("com.unity.burst@")
+
+    archive("", lambda file: not is_compiler(file) and file.suffix != ".pdb")
+    archive("_Compiler", is_compiler, include_docs=False)
 
 
 if __name__ == "__main__":

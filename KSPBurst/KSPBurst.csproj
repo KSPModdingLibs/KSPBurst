@@ -20,15 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- We ship these with the mod. Retooled has its own copies, so it skips the ones that we ship. -->
-    <Reference Include="System.IO.Compression">
-      <HintPath>$(GameDataOutDir)\Plugins\System.IO.Compression.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System.IO.Compression.FileSystem">
-      <HintPath>$(GameDataOutDir)\Plugins\System.IO.Compression.FileSystem.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
+    <!-- SharpCompress and its dependencies, merged into one assembly. That project copies it into the Plugins folder. -->
+    <ProjectReference Include="..\KSPBurst.Compression\KSPBurst.Compression.csproj" Private="false" />
   </ItemGroup>
 
   <!--
@@ -102,13 +95,28 @@
   </Target>
 
   <!--
-    Zip the com.unity.burst@* package from the Unity PackageCache into the mod root.
+    The Burst compiler versions we ship: 1.7.4 for stock KSP (Unity 2019.4) and 1.8.31 for Retooled (Unity 6). Sha1 is
+    the tarball's "shasum" in https://packages.unity.com/com.unity.burst, and the build fails if the download doesn't
+    match it.
   -->
-  <Target Name="ArchiveBurst" AfterTargets="KSPBT_CopyDLLsToPluginFolder" Condition="Exists('$(ProjectRootDir)Unity\KSPBurst\Library\PackageCache') And '$(_KSPBT_IsRetooledVariant)' != 'true'">
+  <ItemGroup>
+    <BurstCompiler Include="1.7.4" Sha1="dcb17242dde05d54466bec8148258defabbcaf9c" />
+    <BurstCompiler Include="1.8.31" Sha1="bfa84123c21a3f0463163b6dbc1112f2f6da87e6" />
+  </ItemGroup>
+
+  <!--
+    Download each version in BurstCompiler from Unity and pack it into com.unity.burst@<version>.tar.zst in the mod
+    root, with tools/BurstArchiver. That only runs for an archive that doesn't exist yet, because it takes a few minutes.
+    Compiler archives of other versions, including the .zip files that older builds wrote, are deleted.
+  -->
+  <Target Name="ArchiveBurst" AfterTargets="KSPBT_CopyDLLsToPluginFolder" Condition=" '$(_KSPBT_IsRetooledVariant)' != 'true' ">
     <ItemGroup>
-      <_BurstPackageManifest Include="$(ProjectRootDir)Unity\KSPBurst\Library\PackageCache\com.unity.burst@*\package.json" />
+      <_BurstArchive Include="@(BurstCompiler->'$(KSPBT_ModRoot)\com.unity.burst@%(Identity).tar.zst')" />
+      <_OldBurstArchive Include="$(KSPBT_ModRoot)\com.unity.burst@*.zip;$(KSPBT_ModRoot)\com.unity.burst@*.tar.zst" Exclude="@(_BurstArchive)" />
     </ItemGroup>
-    <ArchiveBurstPackage Condition="'@(_BurstPackageManifest)' != ''" SourceDir="%(RootDir)%(Directory)" OutputDir="$(KSPBT_ModRoot)" />
+    <Delete Files="@(_OldBurstArchive)" />
+    <Exec Condition=" !Exists('$(KSPBT_ModRoot)\com.unity.burst@%(BurstCompiler.Identity).tar.zst') "
+          Command="dotnet run --project &quot;$(ProjectRootDir)tools\BurstArchiver\BurstArchiver.csproj&quot; -c Release -- %(BurstCompiler.Identity) %(BurstCompiler.Sha1) &quot;$(KSPBT_ModRoot)&quot; &quot;$(ProjectDir)$(BaseIntermediateOutputPath)burst&quot;" />
   </Target>
 
   <Target Name="PostClean" AfterTargets="Clean">

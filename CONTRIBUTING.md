@@ -12,7 +12,9 @@ along with your current mod list. For best results, follow the instructions at
 
 ### Prerequisites
 
-- The `dotnet` CLI
+- The `dotnet` CLI, with the .NET 11 SDK. The build packs the Burst compiler with
+  `tools/BurstArchiver`, which uses the zstd support in .NET 11. Build with
+  `dotnet build`, not Visual Studio's MSBuild.
 - A KSP installation
 - Python 3 (for packaging and version tooling)
 - Unity Editor 2019.4.14f1 (only required when building Unity packages)
@@ -69,9 +71,15 @@ dotnet build            # debug build
 dotnet build -c Release # release build
 ```
 
-The build will copy the mod output to your KSP installation automatically. If a
-Burst compiler package is present in the Unity build directory, it will be archived
-on the first build — this may take a moment.
+The build will copy the mod output to your KSP installation automatically. The first
+build also downloads each Burst compiler version listed in the `BurstCompiler` items
+of `KSPBurst/KSPBurst.csproj` from Unity's package registry, checks it against the
+SHA-1 listed there, and packs it into `GameData/000_KSPBurst/com.unity.burst@<version>.tar.zst`.
+That takes about five minutes per version, and later builds reuse the archives.
+Delete an archive to make the build pack it again.
+
+To change a compiler version, change its `BurstCompiler` item. The SHA-1 is the
+`dist.shasum` of that version in https://packages.unity.com/com.unity.burst.
 
 > **Tip:** To avoid manually copying files every time, create a junction (Windows)
 > or symlink (Linux/macOS) from your KSP `GameData` folder to the build output:
@@ -121,6 +129,19 @@ A couple notes for future people who might need to maintain KSPBurst:
   The compiler also doesn't follow type forwarders, and Unity 6 moved many types.
   `RetooledAssemblies.cs` deals with that by compiling temporary copies of the mods
   in the `mod-temp` folder of the extracted compiler. Its documentation has the details.
+
+* The compiler archive is a `.tar.zst` made with zstd level 18 and a 512 MiB
+  window. Every LLVM binary for one OS shares a lot of code with the others, so the
+  window has to reach across most of the package; a 256 MiB window makes the archive
+  about 15% larger. The archive leaves out the encrypted console-only files and the
+  LLVM backends that the compiler doesn't use by default.
+
+  KSPBurst unpacks it with SharpCompress, which `KSPBurst.Compression` merges with
+  its dependencies into one assembly using ILRepack. The merged System.* types are
+  internal, apart from `Span`, `Memory` and a few others that SharpCompress's public
+  methods use, so it doesn't clash with copies of `System.Memory` and the like that
+  other mods or Retooled ship. Unpacking needs memory for the zstd window, but that
+  is outside Mono's heap and is freed again once the archive is unpacked.
 
 * The DLLs in the windows build do not have appropriate version info. This also
   breaks KSP so we manually patch in appropriate version data using the build

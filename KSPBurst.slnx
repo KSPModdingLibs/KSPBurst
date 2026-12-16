@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Changelog.md" />
+    <File Path="GameData/000_KSPBurst/KSPBurst.version" />
+  </Folder>
+  <Project Path="KSPBurst.Compression/KSPBurst.Compression.csproj" />
+  <Project Path="KSPBurst/KSPBurst.csproj" />
+</Solution>

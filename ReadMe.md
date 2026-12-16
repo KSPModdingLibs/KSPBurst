@@ -22,12 +22,17 @@ Alternatively, KSPBurst can be installed from CKAN using `KSPBurst` identifier. 
 
 Compiler version requires Mono, you can download it from [here](https://www.mono-project.com/download/stable/).
 
-Burst compiler version can be changed by replacing existing `com.unity.burst@<version>.zip` archive with a different
-one. The mod expects the archive to follow `<package name>@<package version>.<extension>` naming scheme, where `<package
-name>` contains `burst`.  If a matching archive was not found, KSPBurst will default to using a compiler matching `<path
-to KSP>/PluginData/*burst*/package/.Runtime/bcl.exe` with the greatest package version.
+KSPBurst ships two Burst compilers: `com.unity.burst@1.7.4.tar.zst` for stock KSP and `com.unity.burst@1.8.31.tar.zst`
+for KSP Retooled. Stock KSP uses the newest compiler older than 1.8, and Retooled the newest one from 1.8 on. If there is
+no compiler of the right version, KSPBurst tries the newest one there is.
 
-Burst packages can be found [here](https://download.packages.unity.com/com.unity.burst/).
+A Burst compiler version can be changed by replacing the matching archive with a different one. The mod expects the
+archive to follow `<package name>@<package version>.<extension>` naming scheme, where `<package name>` contains `burst`
+and the extension is one of `.tar.zst`, `.tgz`, `.tar.gz` or `.zip`. If no archive was found, KSPBurst will use an
+already unpacked compiler matching `<path to KSP>/PluginData/*burst*/package/.Runtime/bcl.exe`, picked the same way.
+
+Burst packages can be found [here](https://download.packages.unity.com/com.unity.burst/). They are `.tgz` files, which
+KSPBurst can use as they are once renamed to `com.unity.burst@<version>.tgz`.
 
 ## Modders
 
@@ -251,6 +256,6 @@ KSPBurst is licensed under the MIT license
 
 ## Notes
 
-`System.IO.Compression` and `System.IO.Compression.FileSystem` plugins are used for archive decompression and are
-bundled with Unity Editor.  
+`KSPBurst.Compression` is [SharpCompress](https://github.com/adamhathcock/sharpcompress) (MIT) and its dependencies,
+merged into one assembly. It is used for archive decompression.  
 NuGet package `Microsoft.Extensions.FileSystemGlobbing` is used for glob pattern matching.

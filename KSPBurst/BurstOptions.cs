@@ -46,6 +46,10 @@ namespace KSPBurst
             args.RemoveAll(arg => arg.StartsWith("--include-root-assembly-references"));
             args.Add("--include-root-assembly-references=false");
 
+            // Burst 1.8, which Retooled uses, has no --compilation-defines option and refuses to run when it gets one.
+            // The defines in KSPBurst.cfg are those of Unity 2019.4 anyway, which don't apply to Unity 6.
+            args.RemoveAll(arg => arg.StartsWith("--compilation-defines"));
+
             // The compiler can't read the mods' own files correctly, so it gets copies. RetooledAssemblies explains why.
             AddRootAssemblies(args, Retooled.RetooledAssemblies.RootPaths(burstPlugins, rootDir));
             args.Add($"--assembly-folder={PathUtil.GetRelativePath(Retooled.RetooledAssemblies.Folder, Path.GetFullPath(rootDir))}");
@@ -283,7 +287,6 @@ namespace KSPBurst
         public static IReadOnlyList<IOption> Options { get; } = new List<IOption>
         {
             // new EnumOption<Platform>("platform"), // special case
-            new StringOption("backend"),
             new FlagOption("safety-checks"),
             new FlagOption("disable-opt"),
             new FlagOption("fastmath"),

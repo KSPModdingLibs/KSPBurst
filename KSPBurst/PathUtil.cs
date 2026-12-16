@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using JetBrains.Annotations;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
@@ -59,30 +60,18 @@ namespace KSPBurst
             return Glob(folder, matcher);
         }
 
-        public static bool HasExtension([NotNull] string name)
-        {
-            if (name is null) throw new ArgumentNullException(nameof(name));
-
-            int dotIndex = name.LastIndexOf('.');
-            if (dotIndex == -1) return false;
-
-            for (int i = dotIndex + 1; i < name.Length; ++i)
-                if (!char.IsNumber(name[i]))
-                    return true;
-
-            return true;
-        }
-
+        // The package version after the last '@' in a name like com.unity.burst@1.7.4.tar.zst, or in a path that goes
+        // through a folder named like that. Anything that isn't a version counts as 0.0.0.0.
         [NotNull]
         public static Version PackageVersion([NotNull] string name)
         {
             if (name is null) throw new ArgumentNullException(nameof(name));
 
-            if (HasExtension(name))
-                name = Path.GetFileNameWithoutExtension(name);
-
             int index = name.LastIndexOf('@');
-            return index < 0 ? new Version(0, 0, 0, 0) : new Version(name.Substring(index + 1));
+            if (index < 0) return new Version(0, 0, 0, 0);
+
+            Match match = Regex.Match(name.Substring(index + 1), @"^\d+(\.\d+){1,3}");
+            return match.Success ? new Version(match.Value) : new Version(0, 0, 0, 0);
         }
 
         [CanBeNull]
@@ -91,6 +80,33 @@ namespace KSPBurst
             if (paths is null) throw new ArgumentNullException(nameof(paths));
 
             return paths.OrderByDescending(PackageVersion).FirstOrDefault();
+        }
+
+        // Each game needs its own Burst compiler: stock KSP runs on Unity 2019.4, which Burst 1.7 is the last version to
+        // support, and Retooled runs on Unity 6, which needs Burst 1.8. We ship one of each.
+#if KSP_RETOOLED
+        private static bool IsCompilerForThisGame(Version version) => version >= new Version(1, 8);
+#else
+        private static bool IsCompilerForThisGame(Version version) => version < new Version(1, 8);
+#endif
+
+        // Picks the newest compiler package for this game out of paths, judged by the version after the '@' in each
+        // path. If none of them is for this game, we fall back to the newest one there is, so that someone who
+        // replaced the compiler with a version we don't expect still gets to try it.
+        [CanBeNull]
+        public static string SelectCompiler([NotNull] this IEnumerable<string> paths)
+        {
+            if (paths is null) throw new ArgumentNullException(nameof(paths));
+
+            string[] all = paths.ToArray();
+            string compiler = all.Where(path => IsCompilerForThisGame(PackageVersion(path))).SelectGreatestVersion();
+            if (compiler is not null)
+                return compiler;
+
+            compiler = all.SelectGreatestVersion();
+            if (compiler is not null)
+                KSPBurst.LogError($"None of the Burst compilers is the version this game needs, trying {compiler} anyway");
+            return compiler;
         }
 
         [NotNull]

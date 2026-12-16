@@ -1,8 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using JetBrains.Annotations;
+using SharpCompress.Common;
+using SharpCompress.Compressors.ZStandard;
+using SharpCompress.Compressors.ZStandard.Unsafe;
+using SharpCompress.IO;
+using SharpCompress.Readers;
+using SharpCompress.Readers.Tar;
 using UniLinq;
 
 // ReSharper disable MemberCanBePrivate.Global
@@ -12,7 +17,16 @@ namespace KSPBurst
     public static class Compression
     {
         public const string ArchiveInfoFile = "." + PathUtil.ModName;
-        [NotNull] public static readonly string[] ArchiveExtensions = {".zip", ".rar", ".7z", ".tgz"};
+
+        // The archives we can unpack a compiler from. We ship .tar.zst, and Unity's own package downloads are .tgz.
+        [NotNull] public static readonly string[] ArchiveExtensions = {".tar.zst", ".zip", ".tgz", ".tar.gz"};
+
+        // The largest zstd window we accept, as a power of two. This is 2 GiB, the most that zstd allows. Without it the
+        // decoder refuses windows over 128 MiB, and our own archives use 512 MiB. The window is allocated outside Mono's
+        // heap and freed as soon as the archive is unpacked.
+        private const int MaxZstdWindowLog = 31;
+
+        private const int BufferSize = 1 << 16;
 
         public static bool IsArchive([NotNull] string filename)
         {
@@ -20,6 +34,20 @@ namespace KSPBurst
 
             return ArchiveExtensions.Any(
                 extension => filename.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Returns the file name without its archive extension, e.g. com.unity.burst@1.7.4 for
+        // com.unity.burst@1.7.4.tar.zst. Path.GetFileNameWithoutExtension would leave the ".tar" behind.
+        [NotNull]
+        public static string RemoveArchiveExtension([NotNull] string filename)
+        {
+            if (filename is null) throw new ArgumentNullException(nameof(filename));
+
+            foreach (string extension in ArchiveExtensions)
+                if (filename.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                    return filename.Substring(0, filename.Length - extension.Length);
+
+            return filename;
         }
 
         public static void ExtractArchive([NotNull] string archivePath, [NotNull] string destination,
@@ -40,21 +68,31 @@ namespace KSPBurst
 
             try
             {
-                var stream = new MemoryStream(File.ReadAllBytes(archivePath));
-                using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+                Directory.CreateDirectory(destination);
 
-                foreach (ZipArchiveEntry entry in zip.Entries)
+                // Read the archive as a stream. Loading it into memory first would grow Mono's heap by the size of the
+                // archive, and Mono never gives that memory back.
+                using var file = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize);
+                using Stream zstd = archivePath.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase)
+                    ? OpenZstd(file)
+                    : null;
+                using IReader reader = zstd is null
+                    ? ReaderFactory.Open(file, new ReaderOptions())
+                    : TarReader.Open(zstd, new ReaderOptions());
+
+                var options = new ExtractionOptions {ExtractFullPath = true, Overwrite = true};
+                while (reader.MoveToNextEntry())
                 {
-                    string destinationPath = Path.Combine(destination, entry.FullName);
-                    string destinationDir = Path.GetDirectoryName(destinationPath);
-                    if (!string.IsNullOrEmpty(destinationDir) && !Directory.Exists(destinationDir))
-                        Directory.CreateDirectory(destinationDir);
-                    entry.ExtractToFile(destinationPath);
+                    IEntry entry = reader.Entry;
+                    if (entry.IsDirectory || string.IsNullOrEmpty(entry.Key))
+                        continue;
 
-                    // store relative paths
-                    if (!string.IsNullOrEmpty(entry.FullName)) files.Add(entry.FullName);
-                    string entryDir = Path.GetDirectoryName(entry.FullName);
+                    // Record the file first, so that it gets removed if writing it fails part way.
+                    files.Add(entry.Key);
+                    string entryDir = Path.GetDirectoryName(entry.Key);
                     if (!string.IsNullOrEmpty(entryDir)) directories.Add(entryDir);
+
+                    reader.WriteEntryToDirectory(destination, options);
                 }
 
                 // use reversed directories to put child directories higher, seems to work at least for burst package
@@ -70,6 +108,22 @@ namespace KSPBurst
 
                 throw;
             }
+        }
+
+        // Opens the tar stream inside a .tar.zst file. Disposing the result also frees the zstd window, but leaves the
+        // file open. We open the decoder ourselves because SharpCompress can't be told to accept a window over 128 MiB
+        // when it detects the format by itself.
+        [NotNull]
+        private static Stream OpenZstd([NotNull] Stream file)
+        {
+            var decompressor = new Decompressor();
+            decompressor.SetParameter(ZSTD_dParameter.ZSTD_d_windowLogMax, MaxZstdWindowLog);
+            var zstd = new DecompressionStream(file, decompressor, BufferSize, checkEndOfStream: true,
+                preserveDecompressor: false, leaveOpen: true);
+
+            // TarReader reads the start of the stream to check the format and then seeks back, which needs a buffer.
+            return SharpCompressStream.Create(zstd, leaveOpen: false, throwOnDispose: false, bufferSize: BufferSize,
+                forceBuffer: true);
         }
 
         public static List<string> CleanOldFiles([NotNull] string directory,

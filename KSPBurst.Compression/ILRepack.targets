@@ -1,0 +1,10 @@
+<!--
+    This file only exists to turn off the automatic merge in the ILRepack.Lib.MSBuild.Task NuGet package.
+
+    That package adds an "ILRepack" target that runs after every Release build, unless the project has a file named
+    ILRepack.targets. The target merges every DLL in the output folder into the primary assembly without our settings,
+    so it would undo the internalizing in MergeDependencies. Since this file exists, that target never runs. The package
+    still imports this file, so it has to be a valid, empty project.
+-->
+<Project>
+</Project>

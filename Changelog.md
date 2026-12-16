@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+* Ship Burst 1.8.31 alongside 1.7.4. Stock KSP uses 1.7.4 and KSP Retooled uses 1.8.31.
+* Remove the `backend` option. The compiler now always uses its default LLVM backend.
+* Ship the Burst compiler as a zstd-compressed `.tar.zst` instead of a `.zip`, and
+  leave the console-only files and the older LLVM backends out of it. The compiler
+  download goes from 409 MB to 98 MB.
+* Unpack the compiler without loading the whole archive into memory first.
+* Burst packages downloaded from Unity (`.tgz`) can now be used directly.
+* Stop shipping `System.IO.Compression.dll` and `System.IO.Compression.FileSystem.dll`.
+  KSPBurst unpacks archives with its own `KSPBurst.Compression.dll` now.
 
 ## 1.7.4.15
 * Fix an issue where the wrong dll version could be loaded on filesystems that

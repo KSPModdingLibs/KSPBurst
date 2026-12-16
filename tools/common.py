@@ -140,38 +140,6 @@ def collect_files(directory: PathLike) -> List[pathlib.Path]:
     return f
 
 
-def archive_burst(mod_dir: PathLike) -> Optional[pathlib.Path]:
-    cache_dir = unity_dir() / "Library" / "PackageCache"
-    name_pattern = "com.unity.burst@*"
-
-    paths = list(cache_dir.glob(name_pattern))
-
-    if not paths:
-        return None
-
-    mod_dir = pathlib.Path(mod_dir)
-    dst = mod_dir / (paths[0].name + ".zip")
-
-    if dst.exists():
-        return dst
-
-    # remove old archives
-    for archive in mod_dir.glob(name_pattern):
-        os.remove(archive)
-
-    import zipfile
-
-    burst_dir = paths[0]
-
-    with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED) as zip:
-        for file in collect_files(burst_dir):
-            # add package top directory to match the downloaded archives
-            relpath = pathlib.Path("package") / file.relative_to(burst_dir)
-            zip.write(file, relpath)
-
-    return dst
-
-
 def nuget_packages() -> List[pathlib.Path]:
     import glob
 

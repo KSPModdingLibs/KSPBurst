@@ -564,9 +564,9 @@ namespace KSPBurst
         {
             string modDir = PathUtil.ModDir;
 
-            // use the latest burst package archive
+            // use the newest burst package archive for this game
             string archive = Directory.GetFiles(modDir, BurstPackagePattern).Where(Compression.IsArchive)
-                .SelectGreatestVersion();
+                .SelectCompiler();
 
             // if archive is not found, check for existing compiler
             if (string.IsNullOrEmpty(archive))
@@ -583,7 +583,7 @@ namespace KSPBurst
 
             // append assembly version to the extracted directory so that new versions may re-extract burst
             string burstDir =
-                $"{ExtractDir}/{PathUtil.ModName}@{Assembly.GetExecutingAssembly().GetName().Version}-{Path.GetFileNameWithoutExtension(archiveName)}";
+                $"{ExtractDir}/{PathUtil.ModName}@{Assembly.GetExecutingAssembly().GetName().Version}-{Compression.RemoveArchiveExtension(archiveName)}";
 
             if (Directory.Exists(burstDir))
             {
@@ -652,8 +652,7 @@ namespace KSPBurst
                 message.AppendFormat("\n    {0}", path);
             Log(message.ToString());
 
-            // any burst pattern is fine
-            return paths.SelectGreatestVersion();
+            return paths.SelectCompiler();
         }
 
         internal static void FlushMessages()
